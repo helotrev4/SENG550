@@ -1,0 +1,6 @@
+pandas
+numpy
+pymongo
+matplotlib
+scikit-learn
+statsmodels
