@@ -4,15 +4,13 @@ job posting volumes, technical skill demand,
 rolling averages and annual employment trends
 """
 
-
-from pathlib import Path
-
+import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 
 from trend_analysis import SELECTED_SKILLS, RESULTS_DIR
-
+from forecasting import MODELS, TEST_START
 
 # Define the directory for generated figures
 FIGURES_DIR = RESULTS_DIR / "figures"
@@ -22,6 +20,21 @@ SKILL_COLORS = {
     "SQL": "#2563eb",
     "Linux": "#16a34a",
     "Java": "#ea580c"
+}
+
+# Define consistent colours for forecasting models
+MODEL_COLORS = {
+    "persistence": "#94a3b8",
+    "linear_regression": "#2563eb",
+    "holt": "#ea580c"
+}
+
+
+# Define readable names for forecasting models
+MODEL_LABELS = {
+    "persistence": "Persistence",
+    "linear_regression": "Linear Regression",
+    "holt": "Holt"
 }
 
 # Saves a figure to the results directory and closes it
@@ -334,8 +347,359 @@ def generate_trend_figures(
         selected_skills
     )
 
+# Plots actual and predicted demand for a selected technical skill
+def plot_forecast_comparison(forecast_results, skill):
 
-# Tests the historical visualization pipeline
+    # Retrieve forecast results for the selected skill
+    skill_results = forecast_results[
+        forecast_results["skill"] == skill
+    ].sort_values("period")
+
+    fig, ax = plt.subplots(figsize=(12, 5))
+
+    # Plot actual monthly demand
+    ax.plot(
+        skill_results["period"],
+        skill_results["actual"],
+        label="Actual Demand",
+        color="black",
+        linewidth=2,
+        marker="o",
+        markersize=3
+    )
+
+    # Plot predictions from each forecasting model
+    for model in MODELS:
+
+        ax.plot(
+            skill_results["period"],
+            skill_results[model],
+            label=MODEL_LABELS[model],
+            color=MODEL_COLORS[model],
+            linewidth=1.5,
+            linestyle="--"
+        )
+
+    ax.set_title(
+        f"{skill} Demand Forecast Comparison"
+    )
+
+    ax.set_xlabel("Date")
+    ax.set_ylabel("Skill Demand (%)")
+
+    # Display date labels every three months
+    ax.xaxis.set_major_locator(
+        mdates.MonthLocator(interval=3)
+    )
+
+    ax.xaxis.set_major_formatter(
+        mdates.DateFormatter("%b %Y")
+    )
+
+    ax.tick_params(axis="x", rotation=45)
+
+    ax.set_xlim(
+        skill_results["period"].min(),
+        skill_results["period"].max()
+    )
+
+    ax.set_ylim(bottom=0)
+
+    ax.grid(alpha=0.3)
+    ax.legend()
+
+    save_figure(
+        fig,
+        f"{skill.lower()}_forecast_comparison.png"
+    )
+
+# Plots forecasting error comparisons across skills and models
+def plot_metric_comparison(
+    forecast_metrics,
+    selected_skills,
+    metric
+):
+
+    # Restructure metrics into skills and model columns
+    metric_table = forecast_metrics.pivot(
+        index="skill",
+        columns="model",
+        values=metric
+    )
+
+    # Arrange skills and models consistently
+    metric_table = metric_table.reindex(
+        index=selected_skills,
+        columns=MODELS
+    )
+
+    # Create numerical positions for skill groups
+    positions = np.arange(len(selected_skills))
+
+    # Define the width of each model bar
+    width = 0.25
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+
+    # Plot a separate set of bars for every model
+    for i, model in enumerate(MODELS):
+
+        offset = (
+            i - (len(MODELS) - 1) / 2
+        ) * width
+
+        bars = ax.bar(
+            positions + offset,
+            metric_table[model],
+            width=width,
+            label=MODEL_LABELS[model],
+            color=MODEL_COLORS[model]
+        )
+
+        ax.bar_label(
+            bars,
+            fmt="%.2f",
+            padding=3,
+            fontsize=9
+        )
+
+    ax.set_xticks(positions)
+    ax.set_xticklabels(selected_skills)
+
+    # Retrieve the readable metric name
+    metric_name = metric.replace("_pp", "")
+
+    ax.set_title(
+        f"Forecasting Model Comparison - {metric_name}"
+    )
+
+    ax.set_xlabel("Technical Skill")
+
+    ax.set_ylabel(
+        f"{metric_name} (Percentage Points)"
+    )
+
+    ax.set_ylim(
+        0,
+        max(1, metric_table.max().max() * 1.2)
+    )
+
+    ax.grid(axis="y", alpha=0.3)
+    ax.legend()
+
+    save_figure(
+        fig,
+        f"{metric_name.lower()}_comparison.png"
+    )
+
+# Plots percentage improvement over the persistence baseline
+def plot_baseline_improvement(
+    forecast_metrics,
+    selected_skills
+):
+
+    # Exclude the persistence baseline
+    comparison = forecast_metrics[
+        forecast_metrics["model"] != "persistence"
+    ]
+
+    # Retrieve alternative forecasting models
+    alternative_models = [
+        model for model in MODELS
+        if model != "persistence"
+    ]
+
+    # Restructure improvement values into a table
+    improvement_table = comparison.pivot(
+        index="skill",
+        columns="model",
+        values="improvement_pct"
+    )
+
+    improvement_table = improvement_table.reindex(
+        index=selected_skills,
+        columns=alternative_models
+    )
+
+    positions = np.arange(len(selected_skills))
+    width = 0.35
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+
+    # Plot improvements for each alternative model
+    for i, model in enumerate(alternative_models):
+
+        offset = (
+            i - (len(alternative_models) - 1) / 2
+        ) * width
+
+        bars = ax.bar(
+            positions + offset,
+            improvement_table[model],
+            width=width,
+            label=MODEL_LABELS[model],
+            color=MODEL_COLORS[model]
+        )
+
+        ax.bar_label(
+            bars,
+            fmt="%.1f%%",
+            padding=3,
+            fontsize=9
+        )
+
+    # Add a reference line for baseline performance
+    ax.axhline(
+        y=0,
+        color="black",
+        linewidth=1
+    )
+
+    ax.set_xticks(positions)
+    ax.set_xticklabels(selected_skills)
+
+    ax.set_title(
+        "MAE Improvement Over Persistence Baseline"
+    )
+
+    ax.set_xlabel("Technical Skill")
+    ax.set_ylabel("Relative MAE Improvement (%)")
+
+    ax.margins(y=0.2)
+
+    ax.grid(axis="y", alpha=0.3)
+    ax.legend()
+
+    save_figure(
+        fig,
+        "baseline_improvement.png"
+    )
+
+# Visualizes the chronological training and testing periods
+def plot_train_test_split(
+    demand,
+    skill,
+    test_start=TEST_START
+):
+
+    # Convert the test start date into a timestamp
+    test_start = pd.Timestamp(test_start)
+
+    # Separate initial training and testing observations
+    training = demand.loc[
+        demand.index < test_start,
+        skill
+    ]
+
+    testing = demand.loc[
+        demand.index >= test_start,
+        skill
+    ]
+
+    fig, ax = plt.subplots(figsize=(12, 5))
+
+    # Plot initial training observations
+    ax.plot(
+        training.index,
+        training,
+        label="Initial Training Data",
+        color="#2563eb",
+        linewidth=1.5
+    )
+
+    # Plot testing observations
+    ax.plot(
+        testing.index,
+        testing,
+        label="Testing Data",
+        color="#ea580c",
+        linewidth=1.5
+    )
+
+    # Highlight the testing period
+    ax.axvspan(
+        test_start,
+        testing.index.max(),
+        color="#ea580c",
+        alpha=0.1
+    )
+
+    # Mark the beginning of testing
+    ax.axvline(
+        test_start,
+        color="black",
+        linestyle="--",
+        linewidth=1.5,
+        label="Test Start"
+    )
+
+    ax.set_title(
+        f"{skill} Demand Training and Testing Split"
+    )
+
+    ax.set_xlabel("Year")
+    ax.set_ylabel("Skill Demand (%)")
+
+    format_year_axis(ax)
+
+    ax.set_xlim(
+        demand.index.min(),
+        demand.index.max()
+    )
+
+    ax.set_ylim(bottom=0)
+
+    ax.grid(alpha=0.3)
+    ax.legend()
+
+    save_figure(
+        fig,
+        f"{skill.lower()}_train_test_split.png"
+    )
+
+# Generates all forecasting experiment visualizations
+def generate_forecast_figures(
+    demand,
+    forecast_results,
+    forecast_metrics,
+    selected_skills
+):
+
+    # Generate actual versus predicted demand graphs
+    for skill in selected_skills:
+
+        plot_forecast_comparison(
+            forecast_results,
+            skill
+        )
+
+    # Generate the MAE comparison graph
+    plot_metric_comparison(
+        forecast_metrics,
+        selected_skills,
+        "MAE_pp"
+    )
+
+    # Generate the RMSE comparison graph
+    plot_metric_comparison(
+        forecast_metrics,
+        selected_skills,
+        "RMSE_pp"
+    )
+
+    # Generate the baseline improvement graph
+    plot_baseline_improvement(
+        forecast_metrics,
+        selected_skills
+    )
+
+    # Visualize the chronological split using the first selected skill
+    plot_train_test_split(
+        demand,
+        selected_skills[0]
+    )
+
+# Tests the complete historical and forecasting visualization pipeline
 if __name__ == "__main__":
 
     # Load monthly demand percentages
@@ -365,9 +729,20 @@ if __name__ == "__main__":
         index_col=0
     )["posting_count"]
 
+    # Load forecasting results
+    forecast_results = pd.read_csv(
+        RESULTS_DIR / "forecast_results.csv",
+        parse_dates=["period"]
+    )
+
+    # Load forecasting evaluation metrics
+    forecast_metrics = pd.read_csv(
+        RESULTS_DIR / "forecast_metrics.csv"
+    )
+
     print("Generating historical trend figures")
 
-    # Generate all historical figures
+    # Generate historical figures
     generate_trend_figures(
         demand,
         monthly_totals,
@@ -376,5 +751,15 @@ if __name__ == "__main__":
         SELECTED_SKILLS
     )
 
-    print("\nHistorical visualization complete")
+    print("\nGenerating forecasting figures")
+
+    # Generate forecasting figures
+    generate_forecast_figures(
+        demand,
+        forecast_results,
+        forecast_metrics,
+        SELECTED_SKILLS
+    )
+
+    print("\nVisualization pipeline complete")
     print("Figures saved to:", FIGURES_DIR)

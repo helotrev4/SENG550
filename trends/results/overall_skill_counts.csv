@@ -1,5 +1,5 @@
 skills,posting_count
-English,15215
+English,15214
 Armenian,9908
 Russian,9405
 Communication,6988
@@ -14,7 +14,7 @@ Analytical Skills,1960
 Organizational Skills,1868
 SQL,1618
 Software Development,1427
-HTML,1308
+HTML,1300
 Windows,1298
 Linux,1219
 JavaScript,1170
@@ -27,7 +27,6 @@ Negotiation,1004
 SQL Server,992
 Object-Oriented Programming,972
 Microsoft Word,952
-PHP,947
 Java,909
 CSS,908
 Translation,880
@@ -40,6 +39,7 @@ XML,730
 Procurement,728
 .NET,701
 Oracle Database,680
+PHP,661
 Driving,635
 Time Management,592
 Budgeting,581
@@ -49,7 +49,6 @@ Leadership,512
 AJAX,496
 Logistics,466
 Financial Analysis,464
-HTTP,429
 jQuery,419
 Market Research,415
 Troubleshooting,413
@@ -79,8 +78,8 @@ UML,216
 AutoCAD,195
 Research,187
 iOS,182
-Data Analysis,171
 Sales,171
+Data Analysis,171
 Database Design,170
 ADO.NET,167
 Android,166
@@ -100,26 +99,27 @@ JSON,124
 XSL,116
 Git,113
 Objective-C,109
-LINQ,102
 Multithreading,102
-Microsoft Outlook,94
+LINQ,102
 WPF,94
+Microsoft Outlook,94
 CVS,92
 Flash,90
 Statistical Analysis,87
 Microsoft Access,86
 Ruby,78
+HTTP,72
 EJB,71
 UI Design,66
 Angular,61
 Dreamweaver,60
 Spring,59
 Entity Framework,58
-AS-Accountant,58
 macOS,57
 InDesign,56
 PostgreSQL,55
 Data Backup and Recovery,53
+AS-Accountant,52
 Silverlight,51
 WordPress,43
 Bootstrap,41
