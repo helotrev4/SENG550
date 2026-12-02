@@ -3,6 +3,10 @@ This file aggregates job postings by month,
 calculates technical skill frequencies and demand
 percentages, and prepares the time-series dataset
 for forecasting.
+
+Holt's method tracks the current level and trend of demand, w
+eighting recent months more, so it adapts to shifts better 
+than a fixed regression line or just repeating last month.
 '''
 
 import pandas as pd
